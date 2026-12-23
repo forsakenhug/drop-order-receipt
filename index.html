@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drop Order Receipt</title>
+<style>
+  body{max-width:42rem;margin:2rem auto;padding:0 1rem;font:1rem/1.5 system-ui;color:#112031;background:#f5f7fa}
+  label,textarea,button{display:block} textarea{box-sizing:border-box;width:100%;padding:.5rem;font:inherit}
+  button{font:inherit;margin:.6rem 0} #drop{margin:1rem 0;padding:1rem;border:2px dashed #395982;background:white}
+  li{overflow-wrap:anywhere} #status{font-weight:700}
+</style>
+<main>
+<h1>Drop Order Receipt</h1>
+<p>Drop files from another app to see the order this browser receives. No uploads or file contents are read.</p>
+<label for="expected">Expected filenames (one per line, in the source view order)</label>
+<textarea id="expected" rows="5"></textarea>
+<button id="compare" type="button">Compare order</button>
+<div id="drop">Drop files here</div>
+<p id="status" role="status">No files dropped yet.</p>
+<ol id="received" aria-label="Files in received order"></ol>
+</main>
+<script>
+  const expected = document.querySelector('#expected');
+  const drop = document.querySelector('#drop');
+  const list = document.querySelector('#received');
+  const status = document.querySelector('#status');
+  let received = [];
+
+  const matchesAt = (wanted, seen, offset = 0) =>
+    seen.every((name, i) => name === wanted[(offset + i) % wanted.length]);
+
+  function compare() {
+    const wanted = expected.value.split(/\r?\n/).filter(line => line !== '');
+    if (!received.length) {
+      status.textContent = 'No files dropped yet.';
+    } else if (!wanted.length) {
+      status.textContent = 'Order captured. Enter the expected order to compare.';
+    } else if (wanted.length === received.length && matchesAt(wanted, received)) {
+      status.textContent = 'Exact match.';
+    } else if (wanted.length === received.length &&
+      wanted.some((name, i) => i > 0 && name === received[0] && matchesAt(wanted, received, i))) {
+      status.textContent = 'Same order, starting at a different file (cyclic rotation).';
+    } else {
+      const diff = Array.from({length: Math.max(wanted.length, received.length)})
+        .findIndex((_, i) => wanted[i] !== received[i]);
+      status.textContent = 'Order or selection differs at position ' + (diff + 1) + '.';
+    }
+  }
+
+  drop.addEventListener('dragover', event => event.preventDefault());
+  drop.addEventListener('drop', event => {
+    event.preventDefault();
+    received = Array.from(event.dataTransfer?.files ?? [], file => file.name);
+    list.replaceChildren(...received.map(name => {
+      const li = document.createElement('li');
+      li.textContent = name;
+      return li;
+    }));
+    compare();
+  });
+  document.querySelector('#compare').addEventListener('click', compare);
+</script>
+</html>
